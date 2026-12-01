@@ -80,8 +80,6 @@ document.addEventListener('alpine:init', () => {
               this.exportAsJSON(wishlistData);
             }
 
-            this.success = true;
-            this.loading = false;
             this.scrolling = false;
           }
         );
@@ -116,13 +114,9 @@ document.addEventListener('alpine:init', () => {
 
       const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
       const url = URL.createObjectURL(blob);
-      const filename = `amazon-wishlist-${wishlistData.listName || 'export'}-${Date.now()}.csv`;
+      const filename = this.buildFilename(wishlistData.listName, 'csv');
 
-      chrome.downloads.download({
-        url: url,
-        filename: filename,
-        saveAs: true
-      });
+      this.startDownload(url, filename, true);
     },
 
     exportAsJSON(wishlistData) {
@@ -140,13 +134,9 @@ document.addEventListener('alpine:init', () => {
       const jsonContent = JSON.stringify(formattedData, null, 2);
       const blob = new Blob([jsonContent], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
-      const filename = `amazon-wishlist-${wishlistData.listName || 'export'}-${Date.now()}.json`;
+      const filename = this.buildFilename(wishlistData.listName, 'json');
 
-      chrome.downloads.download({
-        url: url,
-        filename: filename,
-        saveAs: true
-      });
+      this.startDownload(url, filename, true);
     },
 
     exportAsHTML(wishlistData) {
@@ -332,19 +322,100 @@ ${wishlistData.items.map(item => `      <tr>
 
       const blob = new Blob([html], { type: 'text/html' });
       const url = URL.createObjectURL(blob);
-      const filename = `amazon-wishlist-${wishlistData.listName || 'export'}-${Date.now()}.html`;
+      const filename = this.buildFilename(wishlistData.listName, 'html');
 
-      chrome.downloads.download({
-        url: url,
-        filename: filename,
-        saveAs: false
-      }, (downloadId) => {
+      this.startDownload(url, filename, false, (downloadId) => {
+        this.openWhenComplete(downloadId);
+      });
+    },
+
+    sanitizeFilename(name) {
+      return String(name || '')
+        .replace(/[\\/:*?"<>|\x00-\x1f]/g, '-')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, 80);
+    },
+
+    buildFilename(listName, extension) {
+      const safeName = this.sanitizeFilename(listName) || 'export';
+      return `amazon-wishlist-${safeName}-${Date.now()}.${extension}`;
+    },
+
+    toFileUrl(path) {
+      const normalized = path.replace(/\\/g, '/');
+      const rooted = normalized.startsWith('/') ? normalized : '/' + normalized;
+      return 'file://' + rooted
+        .split('/')
+        .map(segment => /^[A-Za-z]:$/.test(segment) ? segment : encodeURIComponent(segment))
+        .join('/');
+    },
+
+    fail(message) {
+      this.error = true;
+      this.success = false;
+      this.loading = false;
+      this.scrolling = false;
+      this.errorMessage = message;
+    },
+
+    startDownload(url, filename, saveAs, onStarted) {
+      chrome.downloads.download({ url, filename, saveAs }, (downloadId) => {
+        const lastError = chrome.runtime.lastError;
+        if (lastError || downloadId === undefined) {
+          const message = lastError ? lastError.message : 'Download failed';
+          if (/cancel/i.test(message)) {
+            this.loading = false;
+            this.scrolling = false;
+            return;
+          }
+          this.fail(message);
+          return;
+        }
+        this.success = true;
+        this.loading = false;
+        this.scrolling = false;
+        if (onStarted) onStarted(downloadId);
+      });
+    },
+
+    openWhenComplete(downloadId) {
+      let done = false;
+
+      const finish = () => {
+        if (done) return;
+        done = true;
+        chrome.downloads.onChanged.removeListener(onChanged);
+      };
+
+      const open = () => {
         chrome.downloads.search({ id: downloadId }, (results) => {
-          if (results && results[0] && results[0].filename) {
-            const filePath = 'file://' + results[0].filename;
-            chrome.tabs.create({ url: filePath });
+          const item = results && results[0];
+          if (item && item.filename) {
+            chrome.tabs.create({ url: this.toFileUrl(item.filename) });
           }
         });
+      };
+
+      const onChanged = (delta) => {
+        if (delta.id !== downloadId || !delta.state || done) return;
+        if (delta.state.current === 'complete') {
+          finish();
+          open();
+        } else if (delta.state.current === 'interrupted') {
+          finish();
+          this.fail('Download interrupted');
+        }
+      };
+
+      chrome.downloads.onChanged.addListener(onChanged);
+
+      chrome.downloads.search({ id: downloadId }, (results) => {
+        const item = results && results[0];
+        if (!done && item && item.state === 'complete') {
+          finish();
+          open();
+        }
       });
     },
 

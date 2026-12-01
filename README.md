@@ -1,3 +1,9 @@
+My personal adaptation of [wishlist-export by Rebolyte](https://github.com/rebolyte/wishlist-export):
+
+In certain circumstances, the extension failed to generate results due to a parsing error, but produced no error message and fell back to the previous analogous file detected in system; it also didn't work in Amazon Brasil. Both were fixed.
+
+---
+
 # Amazon Wishlist Exporter
 
 A Chrome extension to export your Amazon wishlists.

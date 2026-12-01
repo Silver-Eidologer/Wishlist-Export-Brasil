@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+- Sanitize list name in export filenames (characters like `:` made chrome.downloads.download reject the filename)
+- Report download errors instead of always showing success
+- HTML export: wait for download completion and build a properly encoded file:// URL before opening
+
 ## [2026.01.3] - 2026-01-14
 
 - Update extension scopes

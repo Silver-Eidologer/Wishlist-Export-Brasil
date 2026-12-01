@@ -17,7 +17,8 @@
     "https://www.amazon.es/*",
     "https://www.amazon.co.jp/*",
     "https://www.amazon.in/*",
-    "https://www.amazon.com.au/*"
+    "https://www.amazon.com.au/*",
+	"https://www.amazon.com.br/*"
   ],
   "action": {
     "default_popup": "src/popup/popup.html",
@@ -44,7 +45,8 @@
         "https://www.amazon.es/*/wishlist/*",
         "https://www.amazon.co.jp/*/wishlist/*",
         "https://www.amazon.in/*/wishlist/*",
-        "https://www.amazon.com.au/*/wishlist/*"
+        "https://www.amazon.com.au/*/wishlist/*",
+		"https://www.amazon.com.br/*/wishlist/*"
       ],
       "js": [
         "src/content/content.js"
