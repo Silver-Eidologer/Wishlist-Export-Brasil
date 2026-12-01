@@ -2,7 +2,7 @@
 
 All notable changes to this project will be documented in this file.
 
-## [Unreleased]
+## [2026.11.4] - 2026-11-01
 
 - Sanitize list name in export filenames (characters like `:` made chrome.downloads.download reject the filename)
 - Report download errors instead of always showing success
